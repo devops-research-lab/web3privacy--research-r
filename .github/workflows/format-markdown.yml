@@ -1,97 +1,37 @@
 name: Auto-format Markdown
-
-on:
-  push:
-    branches: [ main ]
-    paths: [ '**/*.md' ]
-  pull_request:
-    branches: [ main ]
-    paths: [ '**/*.md' ]
-
-# Add permissions block
 permissions:
   contents: write
   pull-requests: write
-
 jobs:
   format:
     runs-on: ubuntu-latest
-    
     steps:
     - name: Checkout
       uses: actions/checkout@v4
       with:
         token: ${{ secrets.GITHUB_TOKEN }}
         fetch-depth: 0
-
     - name: Setup Node.js
       uses: actions/setup-node@v4
       with:
         node-version: '18'
-        
     - name: Install markdownlint
       run: npm install -g markdownlint-cli
-
     - name: Fix YAML frontmatter issues
-      run: |
-        echo "🔧 Fixing YAML frontmatter issues..."
-        
-        # Function to fix YAML issues
-        fix_yaml() {
-          local file="$1"
-          echo "  Checking: $file"
-          
-          # Fix unquoted authors arrays
-          sed -i 's/authors: \[\(@[^]]*\)\]/authors: ["\1"]/g' "$file"
-          
-          # Fix multiple authors in array
-          sed -i 's/authors: \[\(@[^,]*\), \(@[^]]*\)\]/authors: ["\1", "\2"]/g' "$file"
-          
-          # Fix unquoted titles with special characters
-          sed -i 's/^title: \([^"'\'']*[:\[\]|][^"'\'']*\)$/title: "\1"/g' "$file"
-          
-          # Fix unquoted timeline with special characters  
-          sed -i 's/^timeline: \([^"'\'']*[:\[\]|][^"'\'']*\)$/timeline: "\1"/g' "$file"
-          
-          # Ensure tags field exists
-          if ! grep -q "^tags:" "$file" && grep -q "^---$" "$file"; then
-            sed -i '/^priority:/a tags: []' "$file"
-          fi
-        }
-        
-        # Fix all research files
-        find . -name "*.md" -path "./initiatives/*" -o -path "./templates/*" | while read file; do
-          if grep -q "^---$" "$file"; then
-            fix_yaml "$file"
-          fi
-        done
-
+      run: "echo \"\U0001F527 Fixing YAML frontmatter issues...\"\n\n# Function to fix YAML issues\nfix_yaml() {\n  local file=\"$1\"\n  echo \"  Checking: $file\"\n  \n  # Fix unquoted authors arrays\n  sed -i 's/authors: \\[\\(@[^]]*\\)\\]/authors: [\"\\1\"]/g' \"$file\"\n  \n  # Fix multiple authors in array\n  sed -i 's/authors: \\[\\(@[^,]*\\), \\(@[^]]*\\)\\]/authors: [\"\\1\", \"\\2\"]/g' \"$file\"\n  \n  # Fix unquoted titles with special characters\n  sed -i 's/^title: \\([^\"'\\'']*[:\\[\\]|][^\"'\\'']*\\)$/title: \"\\1\"/g' \"$file\"\n  \n  # Fix unquoted timeline with special characters  \n  sed -i 's/^timeline: \\([^\"'\\'']*[:\\[\\]|][^\"'\\'']*\\)$/timeline: \"\\1\"/g' \"$file\"\n  \n  # Ensure tags field exists\n  if ! grep -q \"^tags:\" \"$file\" && grep -q \"^---$\" \"$file\"; then\n    sed -i '/^priority:/a tags: []' \"$file\"\n  fi\n}\n\n# Fix all research files\nfind . -name \"*.md\" -path \"./initiatives/*\" -o -path \"./templates/*\" | while read file; do\n  if grep -q \"^---$\" \"$file\"; then\n    fix_yaml \"$file\"\n  fi\ndone\n"
     - name: Format markdown files
-      run: |
-        echo "🔧 Formatting markdown files..."
+      run: 'echo "🔧 Formatting markdown files..."
+
         find . -name "*.md" -exec markdownlint --fix {} + || true
 
+        '
     - name: Check for changes
       id: verify-changed-files
-      run: |
-        changes=$(git status --porcelain)
-        if [ -n "$changes" ]; then
-          echo "changed=true" >> "$GITHUB_OUTPUT"
-        else
-          echo "changed=false" >> "$GITHUB_OUTPUT"
-        fi
-
+      run: "changes=$(git status --porcelain)\nif [ -n \"$changes\" ]; then\n  echo \"changed=true\" >> \"$GITHUB_OUTPUT\"\nelse\n  echo \"changed=false\" >> \"$GITHUB_OUTPUT\"\nfi\n"
     - name: Get modified files
       if: steps.verify-changed-files.outputs.changed == 'true'
       id: changed-files
-      run: |
-        # Get list of modified markdown files
-        {
-          echo 'files<<EOF'
-          git ls-files -m "*.md"
-          echo 'EOF'
-        } >> "$GITHUB_OUTPUT"
-
+      run: "# Get list of modified markdown files\n{\n  echo 'files<<EOF'\n  git ls-files -m \"*.md\"\n  echo 'EOF'\n} >> \"$GITHUB_OUTPUT\"\n"
     - name: Commit changes
       if: steps.verify-changed-files.outputs.changed == 'true'
       uses: swinton/commit@v2.x
@@ -99,12 +39,29 @@ jobs:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       with:
         files: ${{ steps.changed-files.outputs.files }}
-        commit-message: |
-          🤖 Auto-format markdown files
+        commit-message: '🤖 Auto-format markdown files
+
 
           - Fixed YAML frontmatter syntax
+
           - Applied consistent markdown formatting
+
           - Ensured proper code style
-          
+
+
           [skip ci]
-        ref: refs/heads/${{ github.head_ref || github.ref_name }} 
+
+          '
+        ref: refs/heads/${{ github.head_ref || github.ref_name }}
+'on':
+  push:
+    branches:
+    - main
+    paths:
+    - '**/*.md'
+  pull_request:
+    branches:
+    - main
+    paths:
+    - '**/*.md'
+  workflow_dispatch: null
